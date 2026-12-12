@@ -4,7 +4,7 @@ function setup() {
 
  const s=SpreadsheetApp.getActive();
 
- const tables={Products:['id','name','category','price','stock','image','description','dimensions','care','active'],Delivery:['id','name','fee','city'],Settings:['key','value'],Orders:['record','orderId','created','name','phone','city','total','status','emailStatus']};
+ const tables={Products:['id','name','category','price','stock','image','description','dimensions','care','active','images','material'],Delivery:['id','name','fee','city'],Settings:['key','value'],Orders:['record','orderId','created','name','phone','city','total','status','emailStatus']};
 
  Object.keys(tables).forEach(n=>{if(!s.getSheetByName(n)){const sh=s.insertSheet(n);sh.appendRow(tables[n]);sh.setFrozenRows(1);}});
 
@@ -28,7 +28,7 @@ function catalog_(){
 
  const settings=settings_(), orders=records_().filter(o=>o.status!=='cancelled');
 
- return {ordersOpen:settings.ordersEnabled==='true',currency:settings.currency||'PKR',site:Object.fromEntries(Object.entries(settings).filter(([k])=>['heroTitle','heroText','heroImage','logo','instagram','announcement','collectionTitle','collectionText','storyTitle','storyText','storyImage','tagline','contactEmail','contactTitle','contactText'].includes(k))),whatsapp:settings.whatsapp,policies:{delivery:settings.delivery,returns:settings.returns,privacy:settings.privacy},zones:rows_('Delivery').map(z=>({...z,fee:Number(z.fee)})),products:rows_('Products').filter(p=>p.active===true||String(p.active).toLowerCase()==='true').map(p=>({id:String(p.id),name:String(p.name),category:String(p.category),price:Number(p.price),stock:Math.max(0,Number(p.stock)-orders.reduce((s,o)=>s+o.lines.filter(i=>i.id===String(p.id)).reduce((v,i)=>v+i.quantity,0),0)),image:String(p.image),description:String(p.description),dimensions:String(p.dimensions),care:String(p.care)}))};
+ return {ordersOpen:settings.ordersEnabled==='true',currency:settings.currency||'PKR',site:Object.fromEntries(Object.entries(settings).filter(([k])=>['heroTitle','heroText','heroImage','logo','instagram','announcement','collectionTitle','collectionText','storyTitle','storyText','storyImage','tagline','headline','contactEmail','contactTitle','contactText'].includes(k))),whatsapp:settings.whatsapp,policies:{delivery:settings.delivery,returns:settings.returns,privacy:settings.privacy},zones:rows_('Delivery').map(z=>({...z,fee:Number(z.fee)})),products:rows_('Products').filter(p=>p.active===true||String(p.active).toLowerCase()==='true').map(p=>({id:String(p.id),name:String(p.name),category:String(p.category),price:Number(p.price),stock:Math.max(0,Number(p.stock)-orders.reduce((s,o)=>s+o.lines.filter(i=>i.id===String(p.id)).reduce((v,i)=>v+i.quantity,0),0)),image:String(p.image),images:String(p.images||''),description:String(p.description),dimensions:String(p.dimensions),material:String(p.material||''),care:String(p.care)}))};
 
 }
 

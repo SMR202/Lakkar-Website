@@ -15,8 +15,10 @@ The client-owned workbook is https://docs.google.com/spreadsheets/d/1tObrHsNbHcu
 Its prepared gateway editor is https://script.google.com/home/projects/1riV_cPw8WqjLhLGXz4wj5OfFZximlJSmuvAN0tA7jV0hn7ZBGyXVER5a/edit
 
 - **Products:** stable unique `id`, `name`, `category`, integer `price`, total `stock` capacity, HTTPS `image`, `description`, `dimensions`, `care`, `active` boolean. Images may be hosted on Cloudinary or another HTTPS host. An inactive sample row is included.
+  - Optional columns (add them at the end of the header row): `images` holds extra HTTPS photo links for the product's gallery, separated by commas or new lines; `material` shows as a Material line on the product card. Both need the updated `Code.gs` pasted into Apps Script and redeployed.
+  - The home page shows every active product as a large card, in sheet order, so keep the three pieces in the order they should appear.
 - **Delivery:** unique `id`, display `name`, integer `fee`, matching `city`. The checkout city must match the delivery area's city. Fee 0 is supported.
-- **Settings:** currency, WhatsApp, private notification email, optional public email, imagery, logo, homepage copy, Instagram, delivery/returns/privacy policies, and `ordersEnabled`. Edit values, keep keys intact. New page loads read current data; refresh after editing.
+- **Settings:** currency, WhatsApp, optional `headline` (the line above the products; falls back to `tagline`), private notification email, optional public email, imagery, logo, homepage copy, Instagram, delivery/returns/privacy policies, and `ordersEnabled`. Edit values, keep keys intact. New page loads read current data; refresh after editing.
 - **Orders:** readable order metadata plus a system `record` cell. Never alter the system record. Owner may change `status` to `confirmed`, `fulfilled`, or `cancelled`. Cancelled orders release their stock reservation. Keep the row; deleting orders breaks replay protection and inventory history.
 
 Stock is **total capacity**, not remaining stock: if ten pieces were offered and three non-cancelled pieces ordered, available stock is seven. Increase capacity by new quantities when restocking. Fulfilled orders still consume capacity.
@@ -41,7 +43,7 @@ Email is an outbox retry with at-least-once delivery semantics. A rare crash aft
 ## Verification
 
 - `npm test`: domain rules, Apps Script ledger/outbox harness and Next route → real HTTP gateway → simulated Google services.
-- `npm run test:e2e`: desktop/mobile bag, search, validation, receipt, errors, keyboard, layout and axe accessibility checks. UI receipt test intercepts the API; it does not send a real order.
+- `npm run test:e2e`: desktop/mobile product cards, same-page order form, validation, receipt, errors, keyboard, layout and axe accessibility checks. UI receipt test intercepts the API; it does not send a real order.
 - `npm run build`: TypeScript and production build.
 - `npm run format:check`: formatting.
 

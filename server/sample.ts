@@ -42,60 +42,46 @@ export const sample: Catalog = {
   ],
   products: [
     {
-      id: "tray",
-      name: "The everyday tray",
-      category: "Serveware",
-      price: 3200,
+      id: "coffee-table",
+      name: "Round tray-top coffee table",
+      category: "Tables",
+      price: 32000,
       stock: 8,
-      image:
-        "https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=1000&q=85",
+      image: "/furniture-table.jpg",
+      images: ["/furniture-table.jpg", "/furniture-story-v2.webp"],
       description:
-        "A simple wooden tray for the things you reach for every day. Sample product; final materials and finish to be confirmed.",
-      dimensions: "Sample: 35 × 25 cm",
-      care: "Wipe clean with a soft, slightly damp cloth. Do not soak.",
+        "A deep-rimmed round top on tapered legs, made to gather around. Sample product; final details to be confirmed by the store.",
+      dimensions: "Sample: 80 cm diameter, 45 cm high",
+      material: "Sample: solid wood, hand-finished",
+      care: "Wipe with a soft, slightly damp cloth. Use coasters for hot drinks.",
     },
-
     {
-      id: "bowl",
-      name: "A bowl for gathering",
-      category: "Serveware",
-      price: 2400,
-      stock: 6,
-      image: "https://images.unsplash.com/photo-151 otherwise",
-      description:
-        "A sculptural accent for your table. Sample product; food-contact suitability to be confirmed.",
-      dimensions: "Sample: 22 cm diameter",
-      care: "Wipe clean. Keep away from standing water.",
-    },
-
-    {
-      id: "vase",
-      name: "The quiet corner vase",
-      category: "Decor",
-      price: 2800,
-      stock: 5,
-      image:
-        "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=1000&q=85",
-      description:
-        "An understated shape for a shelf, a sideboard, a little corner of home. Sample product.",
-      dimensions: "Sample: 20 cm high",
-      care: "For dry stems only. Dust with a soft cloth.",
-    },
-
-    {
-      id: "board",
-      name: "The hosting board",
-      category: "Serveware",
-      price: 3800,
+      id: "armchair",
+      name: "Velvet lounge armchair",
+      category: "Seating",
+      price: 58000,
       stock: 4,
-      image:
-        "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1000&q=85",
+      image: "/furniture-room.jpg",
+      images: ["/furniture-room.jpg", "/furniture-hero-v2.webp"],
       description:
-        "Bring a natural texture to your next gathering. Sample product; final specifications to be confirmed.",
-      dimensions: "Sample: 40 × 20 cm",
-      care: "Wipe clean and dry immediately.",
+        "Deep, softly channelled seating for a quiet corner. Sample product; final details to be confirmed by the store.",
+      dimensions: "Sample: 80 × 85 × 90 cm",
+      material: "Sample: velvet upholstery on a hardwood frame",
+      care: "Vacuum gently with a soft brush. Blot spills straight away.",
+    },
+    {
+      id: "side-table",
+      name: "Walnut side table",
+      category: "Tables",
+      price: 18500,
+      stock: 6,
+      image: "/furniture-story-v2.webp",
+      images: ["/furniture-story-v2.webp", "/furniture-hero-v2.webp"],
+      description:
+        "A compact table for beside the sofa or the bed. Sample product; final details to be confirmed by the store.",
+      dimensions: "Sample: 50 × 50 × 55 cm",
+      material: "Sample: walnut veneer",
+      care: "Dust with a dry cloth. Keep out of strong, direct sun.",
     },
   ],
 };
-
-sample.products.forEach((p) => (p.image = "/" + p.id + ".webp"));

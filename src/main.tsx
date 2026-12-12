@@ -1,21 +1,16 @@
 "use client";
 
-import { CollectionRail } from "./CollectionRail";
-
 import React, { useEffect, useRef, useState } from "react";
 
 import {
   ArrowRight,
-  ShoppingBag,
-  X,
-  Plus,
-  Minus,
-  Search,
   ArrowUpRight,
   Check,
-  Trash2,
-  Truck,
+  Minus,
   MessageCircle,
+  Plus,
+  Truck,
+  X,
 } from "lucide-react";
 
 import "@fontsource/cormorant-garamond/400.css";
@@ -23,12 +18,10 @@ import "@fontsource/cormorant-garamond/500.css";
 import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
 
-import {
-  money as formatMoney,
-  type Catalog,
-  type Product,
-  type CartItem,
-} from "./shared";
+import { money as formatMoney, type Catalog, type Product } from "./shared";
+
+const FALLBACK_PHOTO = "/furniture-hero-v2.webp";
+const INSTAGRAM = "https://www.instagram.com/lakkar.home/";
 
 function Photo({
   src,
@@ -41,59 +34,155 @@ function Photo({
       alt={alt}
       {...props}
       onError={(e) => {
-        if (!e.currentTarget.src.endsWith("/furniture-hero-v2.webp"))
-          e.currentTarget.src = "/furniture-hero-v2.webp";
+        if (!e.currentTarget.src.endsWith(FALLBACK_PHOTO))
+          e.currentTarget.src = FALLBACK_PHOTO;
       }}
     />
   );
 }
 
+const photosOf = (p: Product) =>
+  p.images && p.images.length ? p.images : [p.image];
+
+function ProductCard({
+  product,
+  index,
+  money,
+  onOrder,
+}: {
+  product: Product;
+  index: number;
+  money: (n: number) => string;
+  onOrder: (p: Product) => void;
+}) {
+  const photos = photosOf(product);
+  const [shown, setShown] = useState(0);
+  const current = photos[Math.min(shown, photos.length - 1)];
+  const lowStock = product.stock > 0 && product.stock <= 3;
+
+  return (
+    <article
+      className="piece"
+      aria-labelledby={`piece-${product.id}`}
+      data-flip={index % 2 === 1 ? "true" : undefined}
+    >
+      <div className="piece-gallery">
+        <div className="piece-photo">
+          <Photo
+            src={current}
+            alt={`${product.name}, photo ${shown + 1} of ${photos.length}`}
+            fetchPriority={index === 0 ? "high" : undefined}
+            loading={index === 0 ? undefined : "lazy"}
+          />
+        </div>
+        {photos.length > 1 && (
+          <div
+            className="piece-thumbs"
+            role="group"
+            aria-label={`${product.name} photos`}
+          >
+            {photos.map((src, i) => (
+              <button
+                key={src + i}
+                type="button"
+                aria-label={`Show photo ${i + 1} of ${product.name}`}
+                aria-pressed={i === shown}
+                onClick={() => setShown(i)}
+              >
+                <Photo src={src} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="piece-info">
+        {product.category && <p className="category">{product.category}</p>}
+        <h2 id={`piece-${product.id}`}>{product.name}</h2>
+        <p className="piece-price">{money(product.price)}</p>
+        {product.description && (
+          <p className="piece-description">{product.description}</p>
+        )}
+        <dl className="piece-details">
+          {product.dimensions && (
+            <div>
+              <dt>Size</dt>
+              <dd>{product.dimensions}</dd>
+            </div>
+          )}
+          {product.material && (
+            <div>
+              <dt>Material</dt>
+              <dd>{product.material}</dd>
+            </div>
+          )}
+          {product.care && (
+            <div>
+              <dt>Care</dt>
+              <dd>{product.care}</dd>
+            </div>
+          )}
+        </dl>
+        <div className="piece-actions">
+          <button
+            className="button primary"
+            disabled={!product.stock}
+            onClick={() => onOrder(product)}
+            aria-label={
+              product.stock
+                ? `Order now: ${product.name}`
+                : `${product.name} is sold out`
+            }
+          >
+            {product.stock ? (
+              <>
+                Order now <ArrowRight size={18} />
+              </>
+            ) : (
+              "Sold out"
+            )}
+          </button>
+          <span className="piece-stock">
+            {!product.stock
+              ? "Message us to hear when it is back."
+              : lowStock
+                ? `Only ${product.stock} left · Cash on delivery`
+                : "In stock · Cash on delivery"}
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+type Panel = "order" | "delivery" | "returns" | "privacy";
+
+const policyTitle = {
+  delivery: "Delivery",
+  returns: "Returns & exchanges",
+  privacy: "Privacy",
+} as const;
+
 export default function App() {
-  const [catalog, setCatalog] = useState<Catalog | null>(null),
-    [loadError, setLoadError] = useState(""),
-    [category, setCategory] = useState("All pieces"),
-    [search, setSearch] = useState(""),
-    [sort, setSort] = useState("featured");
-
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const c = JSON.parse(localStorage.getItem("lakkar-bag") || "[]");
-      return Array.isArray(c)
-        ? c.filter(
-            (i) =>
-              typeof i.id === "string" &&
-              Number.isInteger(i.quantity) &&
-              i.quantity > 0 &&
-              i.quantity <= 20,
-          )
-        : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [panel, setPanel] = useState<
-      "bag" | "checkout" | "product" | "policy" | null
-    >(null),
-    [product, setProduct] = useState<Product | null>(null),
-    [policy, setPolicy] = useState<"delivery" | "returns" | "privacy">(
-      "delivery",
-    ),
-    [notice, setNotice] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [errors, setErrors] = useState<Record<string, string>>({}),
-    [zone, setZone] = useState(""),
-    [success, setSuccess] = useState<{
-      id: string;
-      total: number;
-      whatsapp: string | null;
-    } | null>(null);
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [zone, setZone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [success, setSuccess] = useState<{
+    id: string;
+    total: number;
+    whatsapp: string | null;
+  } | null>(null);
 
   const dialog = useRef<HTMLDialogElement>(null),
     form = useRef<HTMLFormElement>(null),
-    key = useRef<string>(""),
-    fingerprint = useRef<string>("");
+    key = useRef(""),
+    fingerprint = useRef("");
 
   const load = () => {
     setLoadError("");
@@ -102,20 +191,22 @@ export default function App() {
         if (!r.ok) throw Error();
         return r.json();
       })
-      .then(setCatalog)
+      .then((c: Catalog) => {
+        setCatalog(c);
+        // Keep an open order in step with the latest price and stock.
+        setProduct((p) => (p && c.products.find((x) => x.id === p.id)) || p);
+        if (c.zones.length === 1) setZone((z) => z || c.zones[0].id);
+      })
       .catch(() =>
-        setLoadError("The collection could not load. Please try again."),
+        setLoadError("The pieces could not load. Please try again."),
       );
   };
 
   useEffect(load, []);
-  useEffect(() => {
-    localStorage.setItem("lakkar-bag", JSON.stringify(cart));
-  }, [cart]);
 
   useEffect(() => {
     if (panel) {
-      dialog.current?.showModal();
+      if (!dialog.current?.open) dialog.current?.showModal();
       document.body.style.overflow = "hidden";
     } else {
       dialog.current?.close();
@@ -126,133 +217,89 @@ export default function App() {
     };
   }, [panel]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(""), 3500);
-    return () => clearTimeout(t);
-  }, [notice]);
-
   const money = (n: number) => formatMoney(n, catalog?.currency || "PKR");
-
-  const site = (key: string, fallback: string) =>
-    catalog?.site[key] || fallback;
-
+  const site = (k: string, fallback: string) => catalog?.site[k] || fallback;
   const safeLink = (url: string) => {
     try {
       return ["https:", "http:"].includes(new URL(url).protocol)
         ? url
-        : "https://www.instagram.com/lakkar.home/";
+        : INSTAGRAM;
     } catch {
-      return "https://www.instagram.com/lakkar.home/";
+      return INSTAGRAM;
     }
   };
+  const instagram = safeLink(site("instagram", INSTAGRAM));
+  const whatsapp = catalog?.whatsapp ? "https://wa.me/" + catalog.whatsapp : "";
 
   const close = () => {
     if (!busy) setPanel(null);
   };
 
-  const lines = cart.map((i) => ({
-    ...i,
-    product: catalog?.products.find((p) => p.id === i.id),
-  }));
-  const subtotal = lines.reduce(
-      (s, i) => s + (i.product?.price || 0) * i.quantity,
-      0,
-    ),
-    delivery = catalog?.zones.find((z) => z.id === zone)?.fee;
+  const maxQuantity = Math.max(0, Math.min(20, product?.stock || 0));
+  const subtotal = (product?.price || 0) * quantity;
+  const delivery = catalog?.zones.find((z) => z.id === zone)?.fee;
+  const total = subtotal + (delivery || 0);
 
-  function add(p: Product) {
-    const old = cart.find((i) => i.id === p.id)?.quantity || 0;
-    if (old >= Math.min(p.stock, 20)) {
-      setNotice("You have reached the available quantity.");
-      return;
-    }
-    setCart((c) =>
-      c.some((i) => i.id === p.id)
-        ? c.map((i) => (i.id === p.id ? { ...i, quantity: i.quantity + 1 } : i))
-        : [...c, { id: p.id, quantity: 1 }],
-    );
-    setNotice(p.name + " added to your bag.");
+  function startOrder(p: Product) {
+    setProduct(p);
+    setQuantity(1);
+    setSuccess(null);
+    setError("");
+    setErrors({});
+    key.current = "";
+    setPanel("order");
   }
-
-  function quantity(id: string, delta: number) {
-    setCart((c) =>
-      c
-        .map((i) =>
-          i.id === id
-            ? {
-                ...i,
-                quantity: Math.max(
-                  0,
-                  Math.min(
-                    20,
-                    catalog?.products.find((p) => p.id === id)?.stock || 0,
-                    i.quantity + delta,
-                  ),
-                ),
-              }
-            : i,
-        )
-        .filter((i) => i.quantity > 0),
-    );
-  }
-
-  const products = (catalog?.products || [])
-    .filter(
-      (p) =>
-        (category === "All pieces" || p.category === category) &&
-        p.name.toLowerCase().includes(search.toLowerCase()),
-    )
-    .sort((a, b) =>
-      sort === "low"
-        ? a.price - b.price
-        : sort === "high"
-          ? b.price - a.price
-          : 0,
-    );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
-    const data = Object.fromEntries(new FormData(form.current!));
+    if (busy || !product || !form.current) return;
+    const data = new FormData(form.current);
+    const text = (k: string) => String(data.get(k) || "").trim();
+    const phone = text("phone").replace(/[\s-]/g, "");
     const err: Record<string, string> = {};
-    if (String(data.name).trim().length < 2) err.name = "Enter your full name.";
-    if (!/^(?:\+92|0)3\d{9}$/.test(String(data.phone)))
+    if (text("name").length < 2) err.name = "Enter your full name.";
+    if (!/^(?:\+92|0)3\d{9}$/.test(phone))
       err.phone = "Use a mobile number such as 03001234567.";
-    if (String(data.address).trim().length < 12)
+    if (!zone) err.zone = "Choose your city.";
+    if (text("address").length < 12)
       err.address = "Add your house, street and area.";
-    if (String(data.city).trim().length < 2) err.city = "Enter your city.";
-    if (!zone) err.zone = "Choose your delivery area.";
-    if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(data.email)))
-      err.email = "Enter a valid email address or leave blank.";
+    if (quantity < 1 || quantity > maxQuantity)
+      err.quantity = "Choose an available quantity.";
     setErrors(err);
     if (Object.keys(err).length) {
       form.current
-        ?.querySelector<HTMLElement>('[name="' + Object.keys(err)[0] + '"]')
+        .querySelector<HTMLElement>('[name="' + Object.keys(err)[0] + '"]')
         ?.focus();
       return;
     }
 
-    setBusy(true);
-    setError("");
-    const signature = JSON.stringify({
-      customer: data,
-      items: cart,
-      expectedTotal: subtotal + (delivery || 0),
-    });
+    const area = catalog?.zones.find((z) => z.id === zone);
+    const customer = {
+      name: text("name"),
+      phone,
+      address: text("address"),
+      city: area?.city || "",
+      zone,
+      ...(text("notes") ? { notes: text("notes") } : {}),
+    };
+    const items = [{ id: product.id, quantity }];
+    const signature = JSON.stringify({ customer, items, total });
     if (!key.current || fingerprint.current !== signature) {
       key.current = crypto.randomUUID();
       fingerprint.current = signature;
     }
+
+    setBusy(true);
+    setError("");
     try {
       const r = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           key: key.current,
-          customer: data,
-          items: cart,
-          expectedTotal: subtotal + (delivery || 0),
+          customer,
+          items,
+          expectedTotal: total,
         }),
       });
       const result = await r.json();
@@ -261,12 +308,11 @@ export default function App() {
         throw Error(result.error);
       }
       setSuccess(result);
-      setCart([]);
       key.current = "";
       load();
     } catch (err) {
       setError(
-        err instanceof Error
+        err instanceof Error && err.message
           ? err.message
           : "Connection interrupted. Please retry.",
       );
@@ -297,295 +343,103 @@ export default function App() {
     </div>
   );
 
+  const products = catalog?.products || [];
+  const contactLink = whatsapp || instagram;
+
   return (
     <>
-      <a className="skip" href="#collection">
-        Skip to collection
+      <a className="skip" href="#pieces">
+        Skip to the pieces
       </a>
       <div className="announcement">
         {site("announcement", "Furniture with character.")}
       </div>
-      <header>
+      <header className="store-header">
         <a className="brand" href="/" aria-label="Lakkar Home, home">
           <img src={site("logo", "/logo.jpeg")} alt="" />
           <span>
             Lakkar<small>H O M E</small>
           </span>
         </a>
-        <nav aria-label="Main navigation">
-          <a href="#collection">The collection</a>
-          <a href="#story">Our world</a>
-          <a
-            href={safeLink(
-              site("instagram", "https://www.instagram.com/lakkar.home/"),
-            )}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Instagram <ArrowUpRight size={12} />
-          </a>
-        </nav>
-        <button
-          className="bag-button"
-          onClick={() => {
-            setPanel("bag");
-            setSuccess(null);
-          }}
-          aria-label={`Open bag, ${cart.reduce((s, i) => s + i.quantity, 0)} items`}
+        <a
+          className="header-contact"
+          href={contactLink}
+          target="_blank"
+          rel="noreferrer"
         >
-          <ShoppingBag size={21} />
-          <span>Bag ({cart.reduce((s, i) => s + i.quantity, 0)})</span>
-        </button>
+          <MessageCircle size={17} aria-hidden="true" />
+          <span>{whatsapp ? "Ask on WhatsApp" : "Instagram"}</span>
+        </a>
       </header>
 
-      <main>
-        <section className="hero">
-          <Photo
-            className="hero-image"
-            src={site("heroImage", "/furniture-hero-v2.webp")}
-            alt="A sunlit living room with sculptural walnut and upholstered furniture"
-            fetchPriority="high"
-          />
-          <div className="hero-copy">
-            <h1>{site("heroTitle", "Furniture for\nthe way you live.")}</h1>
-            <p>
-              {site(
-                "heroText",
-                "Distinctive tables, considered seating, and furniture that makes a room your own.",
-              )}
-            </p>
-            <a className="button primary" href="#collection">
-              Explore the collection <ArrowRight size={18} />
-            </a>
-          </div>
-          <span className="hero-caption">THE ART OF FEELING AT HOME</span>
-        </section>
-
-        <div className="service-line">
-          <span>
-            <Truck size={17} aria-hidden="true" />
-            Cash on delivery
-          </span>
-          <span>
-            <MessageCircle size={17} aria-hidden="true" />
-            Personal assistance on WhatsApp
-          </span>
+      <main id="pieces" className="pieces">
+        <div className="pieces-intro">
+          <h1>
+            {site(
+              "headline",
+              site("tagline", "Furniture for a home that feels like you."),
+            )}
+          </h1>
+          <p className="service-note">
+            <span>
+              <Truck size={16} aria-hidden="true" /> Cash on delivery
+            </span>
+            <span>
+              <MessageCircle size={16} aria-hidden="true" /> Help on WhatsApp
+            </span>
+          </p>
         </div>
 
-        <section id="collection" className="collection">
-          <div className="section-heading">
-            <h2>
-              {site("collectionTitle", "Find your next favourite piece.")}
-            </h2>
-            <p>
-              {site(
-                "collectionText",
-                "Explore furniture for living rooms, bedrooms, and the spaces in between.",
-              )}
-            </p>
-          </div>
-          {catalog?.demo && (
-            <p className="preview-note">
-              Collection preview · Products, photography and prices are
-              illustrative. Orders are not open yet.
-            </p>
-          )}
-
-          <div className="collection-tools">
-            <div
-              className="filters"
-              role="group"
-              aria-label="Product categories"
-            >
-              {[
-                "All pieces",
-                ...new Set(catalog?.products.map((p) => p.category) || []),
-              ].map((c) => (
-                <button
-                  key={c}
-                  className={c === category ? "selected" : ""}
-                  onClick={() => setCategory(c)}
-                  aria-pressed={c === category}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            <div className="search-sort">
-              <label className="search">
-                <Search size={17} />
-                <span className="sr-only">Search pieces</span>
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Find a piece"
-                />
-                {search && (
-                  <button
-                    aria-label="Clear search"
-                    onClick={() => setSearch("")}
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </label>
-              <label>
-                <span className="sr-only">Sort products</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="featured">Featured</option>
-                  <option value="low">Price: low to high</option>
-                  <option value="high">Price: high to low</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
-          {!catalog && !loadError && (
-            <p role="status" className="load-state">
-              Gathering the collection…
-            </p>
-          )}
-          {loadError && (
-            <div role="alert" className="load-state">
-              <p>{loadError}</p>
-              <button className="button" onClick={load}>
-                Try again
-              </button>
-            </div>
-          )}
-
-          {products.length > 0 && (
-            <CollectionRail
-              count={products.length}
-              resetKey={`${category}:${search}:${sort}`}
-            >
-              {products.map((p, i) => (
-                <article className="product-card" key={p.id}>
-                  <button
-                    className="product-photo"
-                    onClick={() => {
-                      setProduct(p);
-                      setPanel("product");
-                    }}
-                    aria-label={"View " + p.name}
-                  >
-                    <Photo src={p.image} alt={p.name} loading="lazy" />
-                    <span>
-                      Take a closer look <ArrowUpRight size={18} />
-                    </span>
-                  </button>
-                  <div className="product-meta">
-                    <div>
-                      <p className="category">{p.category}</p>
-                      <button
-                        className="product-name"
-                        onClick={() => {
-                          setProduct(p);
-                          setPanel("product");
-                        }}
-                      >
-                        {p.name}
-                      </button>
-                      <p className="price">{money(p.price)}</p>
-                    </div>
-                    <button
-                      className="add-button"
-                      disabled={!p.stock}
-                      aria-label={"Add " + p.name + " to bag"}
-                      onClick={() => add(p)}
-                    >
-                      {p.stock ? <Plus size={20} /> : <span>Sold out</span>}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </CollectionRail>
-          )}
-          {catalog && !products.length && (
-            <div className="load-state">
-              <h3>No pieces found.</h3>
-              <p>Try another search or explore the full collection.</p>
-              <button
-                className="button"
-                onClick={() => {
-                  setSearch("");
-                  setCategory("All pieces");
-                }}
-              >
-                Show all pieces
-              </button>
-            </div>
-          )}
-        </section>
-
-        <section className="story" id="story">
-          <div className="story-photo">
-            <Photo
-              src={site("storyImage", "/furniture-story-v2.webp")}
-              alt="Walnut coffee table and lounge seating in a calm interior"
-              loading="lazy"
-            />
-          </div>
-          <div className="story-copy">
-            <h2>
-              {site("storyTitle", "A room comes together, piece by piece.")}
-            </h2>
-            <p>
-              {site(
-                "storyText",
-                "A coffee table to gather around. A chair for your quiet corner. A bed to come home to. Discover furniture that brings comfort and character to your space.",
-              )}
-            </p>
-            <a
-              href={safeLink(
-                site("instagram", "https://www.instagram.com/lakkar.home/"),
-              )}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Step into our world <ArrowUpRight size={17} />
-            </a>
-          </div>
-        </section>
-
-        <section className="contact">
-          <h2>{site("contactTitle", "Something on your mind?")}</h2>
-          <p>
-            {site(
-              "contactText",
-              "A question about a piece, or a little help choosing? We’d love to hear from you.",
-            )}
+        {catalog?.demo && (
+          <p className="preview-note">
+            Preview · These products, photos and prices are samples. Orders are
+            not open yet.
           </p>
-          {catalog?.whatsapp ? (
-            <a
-              className="button primary"
-              href={"https://wa.me/" + catalog.whatsapp}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Talk to Lakkar Home <ArrowUpRight size={17} />
-            </a>
-          ) : (
-            <a
-              className="button primary"
-              href={safeLink(
-                site("instagram", "https://www.instagram.com/lakkar.home/"),
-              )}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Find us on Instagram <ArrowUpRight size={17} />
-            </a>
-          )}
+        )}
 
-          {site("contactEmail", "") && (
-            <p>
-              <a href={"mailto:" + site("contactEmail", "")}>
-                {site("contactEmail", "")}
-              </a>
-            </p>
-          )}
-        </section>
+        {!catalog && !loadError && (
+          <p role="status" className="load-state">
+            Bringing out the pieces…
+          </p>
+        )}
+        {loadError && (
+          <div role="alert" className="load-state">
+            <p>{loadError}</p>
+            <button className="button" onClick={load}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {products.length > 0 && (
+          <div className="piece-list">
+            {products.map((p, i) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                index={i}
+                money={money}
+                onOrder={startOrder}
+              />
+            ))}
+          </div>
+        )}
+
+        {catalog && !products.length && (
+          <div className="load-state">
+            <h2>New pieces are on their way.</h2>
+            <p>Message us and we will tell you what is available today.</p>
+            <a
+              className="button primary"
+              href={contactLink}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {whatsapp ? "Message us on WhatsApp" : "Find us on Instagram"}{" "}
+              <ArrowUpRight size={17} />
+            </a>
+          </div>
+        )}
       </main>
 
       <footer>
@@ -595,47 +449,33 @@ export default function App() {
             Lakkar<small>H O M E</small>
           </span>
         </a>
-        <p>{site("tagline", "Furniture for a home that feels like you.")}</p>
+        <p>
+          {site(
+            "contactText",
+            "A question about a piece, or a little help choosing? We’d love to hear from you.",
+          )}
+        </p>
         <div>
+          <a href={instagram} target="_blank" rel="noreferrer">
+            Instagram
+          </a>
+          {site("contactEmail", "") && (
+            <a href={"mailto:" + site("contactEmail", "")}>
+              {site("contactEmail", "")}
+            </a>
+          )}
           {(["delivery", "returns", "privacy"] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => {
-                setPolicy(p);
-                setPanel("policy");
-              }}
-            >
-              {p === "delivery"
-                ? "Delivery"
-                : p === "returns"
-                  ? "Returns & exchanges"
-                  : "Privacy"}
+            <button key={p} onClick={() => setPanel(p)}>
+              {policyTitle[p]}
             </button>
           ))}
         </div>
         <small>© {new Date().getFullYear()} Lakkar Home</small>
       </footer>
 
-      <div className="toast" role="status">
-        {notice && (
-          <>
-            <Check size={17} />
-            {notice}
-            <button
-              onClick={() => {
-                setPanel("bag");
-                setSuccess(null);
-              }}
-            >
-              View bag
-            </button>
-          </>
-        )}
-      </div>
-
       <dialog
         ref={dialog}
-        className={panel === "product" ? "product-dialog" : "drawer"}
+        className="drawer"
         onCancel={(e) => {
           if (busy) e.preventDefault();
           else close();
@@ -645,141 +485,33 @@ export default function App() {
       >
         <div className="dialog-head">
           <h2 id="dialog-title">
-            {panel === "bag"
-              ? "Your bag"
-              : panel === "checkout"
-                ? success
-                  ? "Thank you. It’s received."
-                  : "Make it yours."
-                : panel === "product"
-                  ? product?.name
-                  : policy === "returns"
-                    ? "Returns & exchanges"
-                    : policy === "delivery"
-                      ? "Delivery"
-                      : "Privacy"}
+            {panel === "order"
+              ? success
+                ? "Thank you. It’s received."
+                : "Your order"
+              : panel
+                ? policyTitle[panel]
+                : ""}
           </h2>
           <button
             className="icon-button"
             onClick={close}
             disabled={busy}
-            aria-label="Close panel"
+            aria-label="Close"
           >
             <X />
           </button>
         </div>
 
-        {panel === "product" && product && (
-          <div className="product-detail">
-            <Photo src={product.image} alt={product.name} />
-            <div>
-              <p>{product.description}</p>
-              <p className="detail-price">{money(product.price)}</p>
-              <h3>Dimensions</h3>
-              <p>{product.dimensions}</p>
-              <h3>A little care</h3>
-              <p>{product.care}</p>
-              <button
-                className="button primary"
-                disabled={!product.stock}
-                onClick={() => add(product)}
-              >
-                {product.stock ? "Add to bag" : "Sold out"} <Plus size={18} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {panel === "policy" && (
+        {panel && panel !== "order" && (
           <p className="policy">
-            {catalog?.policies[policy] ||
-              "This information is temporarily unavailable. Please contact the store on Instagram."}
+            {catalog?.policies[panel] ||
+              "This information is temporarily unavailable. Please contact the store."}
           </p>
         )}
 
-        {panel === "bag" && (
-          <>
-            {!cart.length ? (
-              <div className="empty">
-                <ShoppingBag size={38} />
-                <h3>A little room for something lovely.</h3>
-                <p>Your bag is empty. Find a piece to make your own.</p>
-                <button className="button primary" onClick={close}>
-                  Explore the collection <ArrowRight size={18} />
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="bag-lines">
-                  {lines.map((i) => (
-                    <div className="bag-line" key={i.id}>
-                      <Photo
-                        src={i.product?.image || "/furniture-hero-v2.webp"}
-                        alt={i.product?.name || "Unavailable piece"}
-                      />
-                      <div>
-                        <h3>{i.product?.name || "Unavailable piece"}</h3>
-                        <p>{money((i.product?.price || 0) * i.quantity)}</p>
-                        <div className="quantity">
-                          <button
-                            aria-label={"Decrease " + i.product?.name}
-                            onClick={() => quantity(i.id, -1)}
-                          >
-                            <Minus size={14} />
-                          </button>
-                          <span>{i.quantity}</span>
-                          <button
-                            aria-label={"Increase " + i.product?.name}
-                            disabled={
-                              i.quantity >= Math.min(20, i.product?.stock || 0)
-                            }
-                            onClick={() => quantity(i.id, 1)}
-                          >
-                            <Plus size={14} />
-                          </button>
-                        </div>
-                      </div>
-                      <button
-                        className="icon-button"
-                        aria-label={"Remove " + i.product?.name}
-                        onClick={() =>
-                          setCart((c) => c.filter((x) => x.id !== i.id))
-                        }
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <div className="bag-summary">
-                  <p>
-                    <span>Subtotal</span>
-                    <strong>{money(subtotal)}</strong>
-                  </p>
-                  <small>
-                    Delivery calculated at checkout. Pay in cash on delivery.
-                  </small>
-                  <button
-                    className="button primary"
-                    onClick={() => {
-                      setPanel("checkout");
-                      setSuccess(null);
-                      setError("");
-                      setErrors({});
-                    }}
-                  >
-                    Continue to checkout <ArrowRight size={17} />
-                  </button>
-                  <button className="text-button" onClick={close}>
-                    Keep exploring
-                  </button>
-                </div>
-              </>
-            )}
-          </>
-        )}
-
-        {panel === "checkout" &&
+        {panel === "order" &&
+          product &&
           (success ? (
             <div className="success">
               <Check size={40} />
@@ -789,8 +521,8 @@ export default function App() {
               </p>
               <p>{money(success.total)} · Cash on delivery</p>
               <p>
-                The store will confirm your order and delivery details. You can
-                continue the conversation on WhatsApp.
+                Lakkar Home will contact you to confirm delivery. You can
+                message them on WhatsApp now if you like.
               </p>
               {success.whatsapp && (
                 <a
@@ -799,26 +531,55 @@ export default function App() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Continue on WhatsApp <ArrowUpRight size={18} />
+                  Message Lakkar on WhatsApp <ArrowUpRight size={18} />
                 </a>
               )}
               <button className="text-button" onClick={close}>
-                Back to the collection
+                Back to the pieces
               </button>
             </div>
           ) : (
             <form ref={form} onSubmit={submit} noValidate className="checkout">
-              <p>
-                Just a few details. You’ll pay in cash when your order arrives.
-              </p>
+              <div className="order-piece">
+                <Photo src={photosOf(product)[0]} alt="" />
+                <div>
+                  <p className="order-piece-name">{product.name}</p>
+                  <p>{money(product.price)} each</p>
+                  <div className="quantity" role="group" aria-label="Quantity">
+                    <button
+                      type="button"
+                      aria-label="One fewer"
+                      disabled={busy || quantity <= 1}
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span aria-live="polite">{quantity}</span>
+                    <button
+                      type="button"
+                      aria-label="One more"
+                      disabled={busy || quantity >= maxQuantity}
+                      onClick={() =>
+                        setQuantity((q) => Math.min(maxQuantity, q + 1))
+                      }
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  {errors.quantity && (
+                    <span className="field-error">{errors.quantity}</span>
+                  )}
+                </div>
+              </div>
+
               {!catalog?.ordersOpen && (
                 <p className="preview-note">
-                  This is a preview. Checkout is closed until the store is
-                  ready.
+                  Orders are not open yet. You can still look around.
                 </p>
               )}
+
               <fieldset disabled={busy}>
-                <legend>Delivery details</legend>
+                <legend>Your details</legend>
                 {field("name", "Full name", {
                   autoComplete: "name",
                   maxLength: 80,
@@ -826,27 +587,13 @@ export default function App() {
                 })}
                 {field("phone", "Mobile / WhatsApp number", {
                   type: "tel",
+                  inputMode: "tel",
                   autoComplete: "tel",
                   placeholder: "03001234567",
                   required: true,
                 })}
-                {field("email", "Email (optional)", {
-                  type: "email",
-                  autoComplete: "email",
-                  maxLength: 150,
-                })}
-                {field("address", "House, street and area", {
-                  autoComplete: "street-address",
-                  maxLength: 400,
-                  required: true,
-                })}
-                {field("city", "City", {
-                  autoComplete: "address-level2",
-                  maxLength: 80,
-                  required: true,
-                })}
                 <div className="field">
-                  <label htmlFor="zone">Delivery area</label>
+                  <label htmlFor="zone">City</label>
                   <select
                     id="zone"
                     name="zone"
@@ -855,10 +602,10 @@ export default function App() {
                     aria-invalid={!!errors.zone}
                     aria-describedby={errors.zone ? "zone-error" : undefined}
                   >
-                    <option value="">Choose an area</option>
+                    <option value="">Choose your city</option>
                     {catalog?.zones.map((z) => (
                       <option key={z.id} value={z.id}>
-                        {z.name} — {money(z.fee)}
+                        {z.name} · delivery {money(z.fee)}
                       </option>
                     ))}
                   </select>
@@ -868,63 +615,59 @@ export default function App() {
                     </span>
                   )}
                 </div>
-                {field("notes", "Delivery note (optional)", { maxLength: 500 })}
+                {field("address", "House, street and area", {
+                  autoComplete: "street-address",
+                  maxLength: 400,
+                  required: true,
+                })}
+                {field("notes", "Note for delivery (optional)", {
+                  maxLength: 500,
+                })}
               </fieldset>
+
               <div className="order-summary">
-                <h3>Your order</h3>
-                {lines.map((i) => (
-                  <p key={i.id}>
-                    <span>
-                      {i.product?.name} × {i.quantity}
-                    </span>
-                    <span>{money((i.product?.price || 0) * i.quantity)}</span>
-                  </p>
-                ))}
+                <p>
+                  <span>
+                    {product.name} × {quantity}
+                  </span>
+                  <span>{money(subtotal)}</span>
+                </p>
                 <p>
                   <span>Delivery</span>
                   <span>
                     {delivery === undefined
-                      ? "Choose an area"
+                      ? "Choose your city"
                       : money(delivery)}
                   </span>
                 </p>
                 <p className="total">
-                  <strong>Total · COD</strong>
-                  <strong>{money(subtotal + (delivery || 0))}</strong>
+                  <strong>Total · pay on delivery</strong>
+                  <strong>{money(total)}</strong>
                 </p>
               </div>
+
               {error && (
                 <p className="form-error" role="alert">
                   {error}
                 </p>
               )}
-              <p className="form-note">
-                Your details are used to fulfil your order.{" "}
-                <span>Read our privacy details below.</span>
-              </p>
+
               <details className="privacy-details">
-                <summary>Privacy details</summary>
+                <summary>How your details are used</summary>
                 <p>{catalog?.policies.privacy}</p>
               </details>
+
               <button
                 className="button primary"
-                disabled={busy || !catalog?.ordersOpen || !cart.length}
+                disabled={busy || !catalog?.ordersOpen || !product.stock}
                 type="submit"
               >
                 {busy
                   ? "Placing your order…"
                   : !catalog?.ordersOpen
                     ? "Orders opening soon"
-                    : "Place cash on delivery order"}{" "}
+                    : "Place order · cash on delivery"}{" "}
                 <ArrowRight size={17} />
-              </button>
-              <button
-                type="button"
-                className="text-button"
-                disabled={busy}
-                onClick={() => setPanel("bag")}
-              >
-                Back to bag
               </button>
             </form>
           ))}

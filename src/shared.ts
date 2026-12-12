@@ -5,8 +5,11 @@ export type Product = {
   price: number;
   stock: number;
   image: string;
+  /** Gallery photos, main image first. Falls back to `image` alone. */
+  images?: string[];
   description: string;
   dimensions: string;
+  material?: string;
   care: string;
 };
 

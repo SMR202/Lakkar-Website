@@ -26,8 +26,10 @@ const catalogSchema = z.object({
       price: z.number().int().nonnegative().max(10000000),
       stock: z.number().int().nonnegative(),
       image: z.string().url(),
+      images: z.string().optional(),
       description: z.string(),
       dimensions: z.string(),
+      material: z.string().optional(),
       care: z.string(),
     }),
   ),
@@ -68,11 +70,29 @@ export async function gateway(action: string, payload: unknown = {}) {
   return result.data;
 }
 
+// The optional Sheet column `images` holds extra photo URLs, separated by
+// commas, spaces or new lines. Only HTTPS links are used.
+export function gallery(image: string, extra = "") {
+  const links = extra.split(/[\s,]+/).filter((u) => {
+    try {
+      return new URL(u).protocol === "https:";
+    } catch {
+      return false;
+    }
+  });
+  return [...new Set([image, ...links])].slice(0, 8);
+}
+
 export async function catalog(): Promise<Catalog> {
   if (!process.env.SHEETS_GATEWAY_URL) return sample;
   const data = catalogSchema.parse(await gateway("catalog"));
   return {
     ...data,
+    products: data.products.map(({ images, material, ...p }) => ({
+      ...p,
+      images: gallery(p.image, images),
+      material: material?.trim() || undefined,
+    })),
     demo: false,
     ordersOpen: data.ordersOpen && process.env.ORDERS_ENABLED === "true",
   };
