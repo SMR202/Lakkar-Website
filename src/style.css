@@ -1696,7 +1696,7 @@ footer > div a:hover {
     order: 0;
   }
   .piece-photo {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 4 / 3;
     max-height: none;
   }
 }
