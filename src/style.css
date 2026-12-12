@@ -1665,7 +1665,8 @@ h2 {
   line-height: 1.5;
 }
 .order-piece .order-piece-name {
-  font: 24px/1.15 var(--display);
+  font-size: 20px;
+  line-height: 1.2;
 }
 .quantity > span {
   min-width: 22px;
