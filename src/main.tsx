@@ -9,7 +9,6 @@ import {
   Minus,
   MessageCircle,
   Plus,
-  Truck,
   X,
 } from "lucide-react";
 
@@ -61,97 +60,94 @@ function ProductCard({
   const lowStock = product.stock > 0 && product.stock <= 3;
 
   return (
-    <article
-      className="piece"
-      aria-labelledby={`piece-${product.id}`}
-      data-flip={index % 2 === 1 ? "true" : undefined}
-    >
-      <div className="piece-gallery">
-        <div className="piece-photo">
-          <Photo
-            src={current}
-            alt={`${product.name}, photo ${shown + 1} of ${photos.length}`}
-            fetchPriority={index === 0 ? "high" : undefined}
-            loading={index === 0 ? undefined : "lazy"}
-          />
-        </div>
-        {photos.length > 1 && (
-          <div
-            className="piece-thumbs"
-            role="group"
-            aria-label={`${product.name} photos`}
-          >
-            {photos.map((src, i) => (
-              <button
-                key={src + i}
-                type="button"
-                aria-label={`Show photo ${i + 1} of ${product.name}`}
-                aria-pressed={i === shown}
-                onClick={() => setShown(i)}
-              >
-                <Photo src={src} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
+    <article className="piece" aria-labelledby={`piece-${product.id}`}>
+      <div className="piece-photo">
+        <Photo
+          src={current}
+          alt={`${product.name}, photo ${shown + 1} of ${photos.length}`}
+          fetchPriority={index === 0 ? "high" : undefined}
+          loading={index < 3 ? undefined : "lazy"}
+        />
+        {lowStock && (
+          <span className="piece-badge">Only {product.stock} left</span>
         )}
       </div>
+      {photos.length > 1 && (
+        <div
+          className="piece-thumbs"
+          role="group"
+          aria-label={`${product.name} photos`}
+        >
+          {photos.map((src, i) => (
+            <button
+              key={src + i}
+              type="button"
+              aria-label={`Show photo ${i + 1} of ${product.name}`}
+              aria-pressed={i === shown}
+              onClick={() => setShown(i)}
+            >
+              <Photo src={src} alt="" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="piece-info">
         {product.category && <p className="category">{product.category}</p>}
-        <h2 id={`piece-${product.id}`}>{product.name}</h2>
+        <h3 id={`piece-${product.id}`}>{product.name}</h3>
         <p className="piece-price">{money(product.price)}</p>
         {product.description && (
           <p className="piece-description">{product.description}</p>
         )}
-        <dl className="piece-details">
-          {product.dimensions && (
-            <div>
-              <dt>Size</dt>
-              <dd>{product.dimensions}</dd>
-            </div>
-          )}
-          {product.material && (
-            <div>
-              <dt>Material</dt>
-              <dd>{product.material}</dd>
-            </div>
-          )}
-          {product.care && (
-            <div>
-              <dt>Care</dt>
-              <dd>{product.care}</dd>
-            </div>
-          )}
-        </dl>
-        <div className="piece-actions">
-          <button
-            className="button primary"
-            disabled={!product.stock}
-            onClick={() => onOrder(product)}
-            aria-label={
-              product.stock
-                ? `Order now: ${product.name}`
-                : `${product.name} is sold out`
-            }
-          >
-            {product.stock ? (
-              <>
-                Order now <ArrowRight size={18} />
-              </>
-            ) : (
-              "Sold out"
+        {(product.dimensions || product.material) && (
+          <dl className="piece-details">
+            {product.dimensions && (
+              <div>
+                <dt>Size</dt>
+                <dd>{product.dimensions}</dd>
+              </div>
             )}
-          </button>
-          <span className="piece-stock">
-            {!product.stock
-              ? "Message us to hear when it is back."
-              : lowStock
-                ? `Only ${product.stock} left · Cash on delivery`
-                : "In stock · Cash on delivery"}
-          </span>
-        </div>
+            {product.material && (
+              <div>
+                <dt>Material</dt>
+                <dd>{product.material}</dd>
+              </div>
+            )}
+          </dl>
+        )}
       </div>
+      <button
+        className="button primary piece-order"
+        disabled={!product.stock}
+        onClick={() => onOrder(product)}
+        aria-label={
+          product.stock
+            ? `Order now: ${product.name}`
+            : `${product.name} is sold out`
+        }
+      >
+        {product.stock ? "Order now" : "Sold out"}
+      </button>
     </article>
+  );
+}
+
+function TileMotif() {
+  return (
+    <svg role="img" aria-label="Lakkar tile motif" viewBox="0 0 112 112">
+      <rect width="112" height="112" rx="12" fill="#1E3A5F" />
+      <g fill="none" stroke="#F4F1EA" strokeWidth="2.5">
+        <circle cx="56" cy="56" r="22" />
+        <path d="M56 12 L68 44 L100 56 L68 68 L56 100 L44 68 L12 56 L44 44 Z" />
+      </g>
+      <circle cx="56" cy="56" r="7" fill="#C8742A" />
+      <g fill="#C8742A">
+        <circle cx="14" cy="14" r="5" />
+        <circle cx="98" cy="14" r="5" />
+        <circle cx="14" cy="98" r="5" />
+        <circle cx="98" cy="98" r="5" />
+      </g>
+    </svg>
   );
 }
 
@@ -167,6 +163,7 @@ export default function App() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadError, setLoadError] = useState("");
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [filter, setFilter] = useState("");
   const [product, setProduct] = useState<Product | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [zone, setZone] = useState("");
@@ -345,6 +342,14 @@ export default function App() {
 
   const products = catalog?.products || [];
   const contactLink = whatsapp || instagram;
+  const categories = [
+    ...new Set(products.map((p) => p.category).filter(Boolean)),
+  ];
+  const shownProducts =
+    filter && categories.includes(filter)
+      ? products.filter((p) => p.category === filter)
+      : products;
+  const zones = catalog?.zones || [];
 
   return (
     <>
@@ -355,12 +360,14 @@ export default function App() {
         {site("announcement", "Furniture with character.")}
       </div>
       <header className="store-header">
-        <a className="brand" href="/" aria-label="Lakkar Home, home">
-          <img src={site("logo", "/logo.jpeg")} alt="" />
-          <span>
-            Lakkar<small>H O M E</small>
-          </span>
+        <a className="wordmark" href="/" aria-label="Lakkar Home, home">
+          lakkar<span aria-hidden="true">.</span>
         </a>
+        <nav aria-label="Main">
+          <a href="#pieces">Pieces</a>
+          <a href="#how">How ordering works</a>
+          <a href="#help">Delivery</a>
+        </nav>
         <a
           className="header-contact"
           href={contactLink}
@@ -372,103 +379,238 @@ export default function App() {
         </a>
       </header>
 
-      <main id="pieces" className="pieces">
-        <div className="pieces-intro">
-          <h1>
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <p className="eyebrow">Lakkar Home</p>
+          <h1 id="hero-title">
             {site(
               "headline",
               site("tagline", "Furniture for a home that feels like you."),
             )}
           </h1>
+          <p className="hero-text">
+            {site(
+              "heroText",
+              "Order online in a minute and pay cash when your piece arrives.",
+            )}
+          </p>
           <p className="service-note">
             <span>
-              <Truck size={16} aria-hidden="true" /> Cash on delivery
+              <Check size={16} aria-hidden="true" /> Cash on delivery
             </span>
             <span>
-              <MessageCircle size={16} aria-hidden="true" /> Help on WhatsApp
+              <Check size={16} aria-hidden="true" /> No advance payment
+            </span>
+            <span>
+              <Check size={16} aria-hidden="true" /> Help on{" "}
+              {whatsapp ? "WhatsApp" : "Instagram"}
             </span>
           </p>
         </div>
+        <div className="hero-motif">
+          <TileMotif />
+        </div>
+      </section>
 
-        {catalog?.demo && (
-          <p className="preview-note">
-            Preview · These products, photos and prices are samples. Orders are
-            not open yet.
-          </p>
-        )}
-
-        {!catalog && !loadError && (
-          <p role="status" className="load-state">
-            Bringing out the pieces…
-          </p>
-        )}
-        {loadError && (
-          <div role="alert" className="load-state">
-            <p>{loadError}</p>
-            <button className="button" onClick={load}>
-              Try again
-            </button>
+      <main id="pieces" className="pieces">
+        <div className="pieces-inner">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow">Order online · Pay on delivery</p>
+              <h2>{site("collectionTitle", "Our pieces")}</h2>
+            </div>
+            {categories.length > 1 && (
+              <div className="filters" role="group" aria-label="Filter pieces">
+                <button
+                  type="button"
+                  aria-pressed={!filter}
+                  onClick={() => setFilter("")}
+                >
+                  All
+                </button>
+                {categories.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={filter === c}
+                    onClick={() => setFilter(c)}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
 
-        {products.length > 0 && (
-          <div className="piece-list">
-            {products.map((p, i) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                index={i}
-                money={money}
-                onOrder={startOrder}
-              />
-            ))}
-          </div>
-        )}
+          {catalog?.demo && (
+            <p className="preview-note">
+              Preview · These products, photos and prices are samples. Orders
+              are not open yet.
+            </p>
+          )}
 
-        {catalog && !products.length && (
-          <div className="load-state">
-            <h2>New pieces are on their way.</h2>
-            <p>Message us and we will tell you what is available today.</p>
-            <a
-              className="button primary"
-              href={contactLink}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {whatsapp ? "Message us on WhatsApp" : "Find us on Instagram"}{" "}
-              <ArrowUpRight size={17} />
-            </a>
-          </div>
-        )}
+          {!catalog && !loadError && (
+            <p role="status" className="load-state">
+              Bringing out the pieces…
+            </p>
+          )}
+          {loadError && (
+            <div role="alert" className="load-state">
+              <p>{loadError}</p>
+              <button className="button" onClick={load}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {shownProducts.length > 0 && (
+            <div className="piece-list">
+              {shownProducts.map((p, i) => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  index={i}
+                  money={money}
+                  onOrder={startOrder}
+                />
+              ))}
+            </div>
+          )}
+
+          {catalog && !products.length && (
+            <div className="load-state">
+              <h3>New pieces are on their way.</h3>
+              <p>Message us and we will tell you what is available today.</p>
+              <a
+                className="button primary"
+                href={contactLink}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {whatsapp ? "Message us on WhatsApp" : "Find us on Instagram"}{" "}
+                <ArrowUpRight size={17} />
+              </a>
+            </div>
+          )}
+        </div>
       </main>
 
-      <footer>
-        <a className="brand" href="/">
-          <img src={site("logo", "/logo.jpeg")} alt="Lakkar Home logo" />
-          <span>
-            Lakkar<small>H O M E</small>
-          </span>
-        </a>
-        <p>
-          {site(
-            "contactText",
-            "A question about a piece, or a little help choosing? We’d love to hear from you.",
-          )}
-        </p>
+      <section id="how" className="how" aria-labelledby="how-title">
+        <div className="how-media">
+          <Photo
+            src={site("storyImage", "") || "/furniture-story-v2.webp"}
+            alt=""
+            loading="lazy"
+          />
+        </div>
+        <div className="how-copy">
+          <p className="eyebrow">How ordering works</p>
+          <h2 id="how-title">Three steps, no advance.</h2>
+          <ol>
+            <li>
+              <span>1</span>
+              <div>
+                <h3>Pick your piece</h3>
+                <p>Choose a piece above and press Order now.</p>
+              </div>
+            </li>
+            <li>
+              <span>2</span>
+              <div>
+                <h3>Leave your details</h3>
+                <p>Your name, number and address. It takes about a minute.</p>
+              </div>
+            </li>
+            <li>
+              <span>3</span>
+              <div>
+                <h3>Pay when it arrives</h3>
+                <p>
+                  Lakkar Home confirms your order, and you pay cash on delivery.
+                </p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="help" className="trust" aria-label="Delivery and help">
         <div>
-          <a href={instagram} target="_blank" rel="noreferrer">
-            Instagram
-          </a>
-          {site("contactEmail", "") && (
-            <a href={"mailto:" + site("contactEmail", "")}>
-              {site("contactEmail", "")}
-            </a>
-          )}
-          {(["delivery", "returns", "privacy"] as const).map((p) => (
-            <button key={p} onClick={() => setPanel(p)}>
-              {policyTitle[p]}
+          <h3>Cash on delivery</h3>
+          <p>Pay when your piece arrives. No advance needed.</p>
+        </div>
+        <div>
+          <h3>Delivery</h3>
+          <p>
+            {zones.length
+              ? zones.map((z) => `${z.name} ${money(z.fee)}`).join(" · ")
+              : "Choose your city when you order to see the delivery fee."}
+          </p>
+        </div>
+        <div>
+          <h3>Help choosing</h3>
+          <p>
+            <a href={contactLink} target="_blank" rel="noreferrer">
+              {whatsapp ? "Message us on WhatsApp" : "Message us on Instagram"}
+            </a>{" "}
+            and we will help you pick.
+          </p>
+        </div>
+        <div>
+          <h3>Returns & exchanges</h3>
+          <p>
+            <button
+              className="inline-button"
+              onClick={() => setPanel("returns")}
+            >
+              Read the policy
             </button>
-          ))}
+          </p>
+        </div>
+      </section>
+
+      <footer>
+        <div className="footer-inner">
+          <div className="footer-brand">
+            <span className="wordmark">
+              lakkar<span aria-hidden="true">.</span>
+            </span>
+            <p>
+              {site(
+                "contactText",
+                "A question about a piece, or a little help choosing? We’d love to hear from you.",
+              )}
+            </p>
+          </div>
+          <nav aria-label="Shop">
+            <strong>Shop</strong>
+            <a href="#pieces">All pieces</a>
+            <a href="#how">How ordering works</a>
+          </nav>
+          <div className="footer-col">
+            <strong>Help</strong>
+            {(["delivery", "returns", "privacy"] as const).map((p) => (
+              <button key={p} onClick={() => setPanel(p)}>
+                {policyTitle[p]}
+              </button>
+            ))}
+          </div>
+          <div className="footer-col">
+            <strong>Contact</strong>
+            <a href={instagram} target="_blank" rel="noreferrer">
+              Instagram
+            </a>
+            {whatsapp && (
+              <a href={whatsapp} target="_blank" rel="noreferrer">
+                WhatsApp
+              </a>
+            )}
+            {site("contactEmail", "") && (
+              <a href={"mailto:" + site("contactEmail", "")}>
+                {site("contactEmail", "")}
+              </a>
+            )}
+          </div>
         </div>
         <small>© {new Date().getFullYear()} Lakkar Home</small>
       </footer>
