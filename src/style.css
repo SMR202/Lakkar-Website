@@ -207,6 +207,8 @@ dialog::backdrop {
   margin-top: 15px;
 }
 .quantity {
+  border-radius: 999px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -260,7 +262,7 @@ legend {
   display: block;
   width: 100%;
   border: 1px solid #c4bba9;
-  border-radius: 0;
+  border-radius: 12px;
   padding: 12px;
   background: white;
   min-height: 46px;
@@ -494,7 +496,7 @@ legend {
   line-height: 1;
   font-weight: 500;
   letter-spacing: -1px;
-  max-width: 16ch;
+  max-width: 22ch;
 }
 .hero-text {
   font-size: 18px;
@@ -578,9 +580,12 @@ legend {
   padding: 10px 14px;
   margin: 0 0 20px;
 }
+main .piece-list:has(> :only-child) {
+  max-width: 420px;
+}
 .piece-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
   gap: 24px;
 }
 .piece {
