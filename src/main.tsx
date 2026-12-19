@@ -88,8 +88,8 @@ function InstagramPosts({ links, profile }: { links: string; profile: string }) 
       <div className="insta-head">
         <div>
           <p className="eyebrow">On Instagram</p>
-          <h2 id="insta-title">See the pieces at home.</h2>
-          <p>Fresh photos, new arrivals and the stories behind each piece.</p>
+          <h2 id="insta-title">In our customers’ homes.</h2>
+          <p>Real rooms, styled by the people who live in them.</p>
         </div>
         <a className="button" href={profile} target="_blank" rel="noreferrer">
           Follow {handle ? "@" + handle : "us"} <ArrowUpRight size={17} />
