@@ -21,6 +21,104 @@ import { money as formatMoney, type Catalog, type Product } from "./shared";
 
 const FALLBACK_PHOTO = "/furniture-hero-v2.webp";
 const INSTAGRAM = "https://www.instagram.com/lakkar.home/";
+// Shown when the sheet's Settings tab has no instagramPosts row.
+const INSTAGRAM_POSTS =
+  "https://www.instagram.com/p/DbDEsS4NuQB/ https://www.instagram.com/p/DcsgD7VxL2U/";
+
+declare global {
+  interface Window {
+    instgrm?: { Embeds: { process: () => void } };
+  }
+}
+
+/** Post codes from Instagram post or reel links, at most four. */
+function postCodes(links: string) {
+  const codes = [
+    ...links.matchAll(
+      /https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel)\/([\w-]{5,40})/g,
+    ),
+  ].map((m) => m[1]);
+  return [...new Set(codes)].slice(0, 4);
+}
+
+let embedScript: Promise<void> | null = null;
+function loadEmbeds() {
+  embedScript ??= new Promise<void>((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.src = "https://www.instagram.com/embed.js";
+    tag.async = true;
+    tag.onload = () => resolve();
+    tag.onerror = () => {
+      embedScript = null;
+      reject();
+    };
+    document.body.appendChild(tag);
+  });
+  return embedScript.then(() => window.instgrm?.Embeds.process());
+}
+
+// The client's own Instagram posts, shown as Instagram draws them. They load
+// only when the visitor scrolls near them, so the pieces stay fast.
+function InstagramPosts({ links, profile }: { links: string; profile: string }) {
+  const codes = postCodes(links);
+  const section = useRef<HTMLElement>(null);
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const el = section.current;
+    if (!el || near) return;
+    if (!("IntersectionObserver" in window)) return setNear(true);
+    const watch = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && setNear(true),
+      { rootMargin: "700px 0px" },
+    );
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    if (near) loadEmbeds().catch(() => {});
+  }, [near]);
+
+  if (!codes.length) return null;
+  const handle = profile.replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/.*$/, "");
+
+  return (
+    <section ref={section} className="insta" aria-labelledby="insta-title">
+      <div className="insta-head">
+        <div>
+          <p className="eyebrow">On Instagram</p>
+          <h2 id="insta-title">See the pieces at home.</h2>
+          <p>Fresh photos, new arrivals and the stories behind each piece.</p>
+        </div>
+        <a className="button" href={profile} target="_blank" rel="noreferrer">
+          Follow {handle ? "@" + handle : "us"} <ArrowUpRight size={17} />
+        </a>
+      </div>
+      <div className="insta-grid">
+        {codes.map((code) => {
+          const url = `https://www.instagram.com/p/${code}/`;
+          return (
+            <figure key={code} className="insta-card">
+              {near ? (
+                <div
+                  className="insta-embed"
+                  dangerouslySetInnerHTML={{
+                    __html: `<blockquote class="instagram-media" data-instgrm-captioned data-instgrm-permalink="${url}?utm_source=ig_embed" data-instgrm-version="14"><a href="${url}" target="_blank" rel="noreferrer">View this post on Instagram</a></blockquote>`,
+                  }}
+                />
+              ) : (
+                <a className="insta-wait" href={url} target="_blank" rel="noreferrer">
+                  View this post on Instagram
+                </a>
+              )}
+            </figure>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function Photo({
   src,
@@ -159,14 +257,22 @@ const policyTitle = {
   privacy: "Privacy",
 } as const;
 
-export default function App() {
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
+export default function App({
+  initial = null,
+  version = "",
+}: {
+  initial?: Catalog | null;
+  version?: string;
+}) {
+  const [catalog, setCatalog] = useState<Catalog | null>(initial);
   const [loadError, setLoadError] = useState("");
   const [panel, setPanel] = useState<Panel | null>(null);
   const [filter, setFilter] = useState("");
   const [product, setProduct] = useState<Product | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [zone, setZone] = useState("");
+  const [zone, setZone] = useState(
+    initial?.zones.length === 1 ? initial.zones[0].id : "",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -181,22 +287,28 @@ export default function App() {
     key = useRef(""),
     fingerprint = useRef("");
 
+  const shown = useRef(Boolean(initial));
+
+  // The page arrives with the pieces already in it. This quietly checks the
+  // sheet for anything newer, and only shows a message if nothing is on screen.
   const load = () => {
     setLoadError("");
-    fetch("/api/catalog")
+    fetch("/api/catalog" + (version ? "?v=" + encodeURIComponent(version) : ""))
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
       })
       .then((c: Catalog) => {
+        shown.current = true;
         setCatalog(c);
         // Keep an open order in step with the latest price and stock.
         setProduct((p) => (p && c.products.find((x) => x.id === p.id)) || p);
         if (c.zones.length === 1) setZone((z) => z || c.zones[0].id);
       })
-      .catch(() =>
-        setLoadError("The pieces could not load. Please try again."),
-      );
+      .catch(() => {
+        if (!shown.current)
+          setLoadError("The pieces could not load. Please try again.");
+      });
   };
 
   useEffect(load, []);
@@ -215,6 +327,7 @@ export default function App() {
   }, [panel]);
 
   const money = (n: number) => formatMoney(n, catalog?.currency || "PKR");
+  const fee = (n: number) => (n === 0 ? "Free" : money(n));
   const site = (k: string, fallback: string) => catalog?.site[k] || fallback;
   const safeLink = (url: string) => {
     try {
@@ -534,6 +647,11 @@ export default function App() {
         </div>
       </section>
 
+      <InstagramPosts
+        links={site("instagramPosts", INSTAGRAM_POSTS)}
+        profile={instagram}
+      />
+
       <section id="help" className="trust" aria-label="Delivery and help">
         <div>
           <h3>Cash on delivery</h3>
@@ -543,7 +661,7 @@ export default function App() {
           <h3>Delivery</h3>
           <p>
             {zones.length
-              ? zones.map((z) => `${z.name} ${money(z.fee)}`).join(" · ")
+              ? zones.map((z) => `${z.name}: ${fee(z.fee)}`).join(" · ")
               : "Choose your city when you order to see the delivery fee."}
           </p>
         </div>
@@ -747,7 +865,7 @@ export default function App() {
                     <option value="">Choose your city</option>
                     {catalog?.zones.map((z) => (
                       <option key={z.id} value={z.id}>
-                        {z.name} · delivery {money(z.fee)}
+                        {z.name} · delivery {fee(z.fee)}
                       </option>
                     ))}
                   </select>
@@ -779,7 +897,7 @@ export default function App() {
                   <span>
                     {delivery === undefined
                       ? "Choose your city"
-                      : money(delivery)}
+                      : fee(delivery)}
                   </span>
                 </p>
                 <p className="total">

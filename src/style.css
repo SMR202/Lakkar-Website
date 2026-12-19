@@ -746,6 +746,74 @@ main .piece-list:has(> :only-child) {
   line-height: 1.5;
   color: var(--muted);
 }
+.insta {
+  background: var(--sand);
+  padding: 88px 32px;
+}
+.insta-head {
+  max-width: 1120px;
+  margin: 0 auto 36px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 20px;
+}
+.insta-head h2 {
+  margin: 0;
+  font-size: clamp(34px, 4vw, 48px);
+  line-height: 1.05;
+  font-weight: 500;
+}
+.insta-head p:not(.eyebrow) {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+.insta-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 28px;
+  justify-items: center;
+  align-items: start;
+}
+.insta-card {
+  margin: 0;
+  width: 100%;
+  max-width: 460px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 10px;
+  box-shadow: 0 18px 40px -28px rgba(15, 35, 64, 0.45);
+}
+.insta-embed {
+  border-radius: 14px;
+  overflow: hidden;
+}
+.insta-embed .instagram-media,
+.insta-embed iframe {
+  margin: 0 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+.insta-wait,
+.insta-embed blockquote a {
+  display: grid;
+  place-items: center;
+  min-height: 420px;
+  border-radius: 14px;
+  background: var(--stone);
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
 .trust {
   max-width: 1280px;
   margin: 0 auto;
@@ -877,5 +945,11 @@ footer button:focus-visible {
   }
   footer {
     padding: 52px 18px 28px;
+  }
+  .insta {
+    padding: 60px 18px;
+  }
+  .insta-grid {
+    grid-template-columns: 1fr;
   }
 }
