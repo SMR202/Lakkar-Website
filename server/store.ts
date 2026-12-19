@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { z } from "zod";
 
 import { sample } from "./sample";
@@ -96,4 +98,12 @@ export async function catalog(): Promise<Catalog> {
     demo: false,
     ordersOpen: data.ordersOpen && process.env.ORDERS_ENABLED === "true",
   };
+}
+
+/** A short fingerprint of the catalog, used to spot sheet changes. */
+export function catalogVersion(data: Catalog) {
+  return createHash("sha256")
+    .update(JSON.stringify(data))
+    .digest("hex")
+    .slice(0, 16);
 }
